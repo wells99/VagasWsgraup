@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Geist", system-ui, sans-serif;
+  --color-ink: #192821;
+  --color-green: #194735;
+  --color-muted: #53655b;
+  --color-line: #dce5dc;
+}
+
+:root { color-scheme: light; font-synthesis: none; }
+body { @apply m-0 bg-[#f3f6f2] font-sans text-ink; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+:focus-visible { outline: 3px solid #368765; outline-offset: 3px; }
+
+@layer components {
+  .page-width { @apply mx-auto w-[calc(100%_-_64px)] max-w-[1080px] max-[620px]:w-[calc(100%_-_12px)]; }
+  .button { @apply inline-flex items-center justify-center gap-[7px] rounded-[9px] border border-[#c8d6cb] bg-white px-[14px] py-[9px] font-semibold text-green hover:enabled:bg-[#e8f1e8]; }
+  .primary { @apply border-green bg-green text-white hover:enabled:bg-[#24563d]; }
+  .field { @apply w-full rounded-lg border border-[#c8d6cb] bg-white px-3 py-2 text-ink placeholder:text-[#85642d]; }
+  .label { @apply grid gap-1.5 text-sm font-medium text-muted; }
+  .table-cell { @apply border-b border-[#edf1ec] px-4 py-3 text-center text-[.93rem] max-[620px]:px-0.5 max-[620px]:py-[9px] max-[620px]:text-[.79rem]; }
+  .table-first { @apply pl-[22px] text-left font-medium max-[620px]:pl-2; }
+}
+
+dialog { margin: auto; max-height: calc(100dvh - 32px); overflow-y: auto; }
+dialog::backdrop { background: rgb(15 34 23 / .45); }
+input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0; }

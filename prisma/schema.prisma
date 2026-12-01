@@ -1,0 +1,40 @@
+// Preparado para a próxima etapa. A aplicação usa o repositório JSON por enquanto.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Schedule {
+  id        String   @id @default(cuid())
+  track     String   @default("interativo")
+  identityKey String @unique
+  code      String?
+  shift     String?
+  inauguralDate String?
+  openingDate String?
+  day       Int
+  start     String
+  end       String
+  capacity  Int
+  available Int?
+  active    Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+
+  @@index([track, day, start])
+}
+
+model BoardNotes {
+  track     String   @id
+  content   String
+  updatedAt DateTime @updatedAt
+}
+
+model BoardVersion {
+  id        Int      @id @default(1)
+  revision  Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
