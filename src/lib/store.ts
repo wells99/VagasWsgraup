@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { applyMutation, decodeBoard, initialBoard, type Board, type Mutation, type Role } from "./domain";
 import { withFileLock, writeJson } from "./files";
+import { usesDatabase } from "./database-config";
 
 // Arquivo de execução, administrado fora dos artefatos de build.
 export function dataPath() { return resolve(/* turbopackIgnore: true */ process.env.SCHEDULES_FILE || "./data/schedules.json"); }
@@ -12,6 +13,7 @@ const cache = state.schedulesCacheV2 ??= new Map();
 const reads = state.schedulesReadsV2 ??= new Map();
 const signature = (s: Awaited<ReturnType<typeof stat>>) => `${s.mtimeMs}:${s.ctimeMs}:${s.size}:${s.ino}`;
 export async function readBoard(fresh = false): Promise<Board> {
+  if (usesDatabase()) return (await import("./prisma-store")).readDatabaseBoard(fresh);
   const path = dataPath();
   try {
     const stamp = signature(await stat(/* turbopackIgnore: true */ path));
@@ -36,7 +38,8 @@ export async function readBoard(fresh = false): Promise<Board> {
   }
 }
 
-export function mutateBoard(role: Role, mutation: Mutation) {
+export async function mutateBoard(role: Role, mutation: Mutation) {
+  if (usesDatabase()) return (await import("./prisma-store")).mutateDatabaseBoard(role, mutation);
   return withFileLock(dataPath(), async () => {
     const next = applyMutation(await readBoard(true), role, mutation, randomUUID());
     await writeJson(dataPath(), next);

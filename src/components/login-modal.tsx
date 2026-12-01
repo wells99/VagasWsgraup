@@ -22,6 +22,7 @@ export function LoginModal({ onClose, onLogin }: { onClose: () => void; onLogin:
   }
   return <Modal title="Login" onClose={onClose}>
     <p className="mb-5 text-sm text-muted">Entre com seu perfil para editar a grade de vagas.</p>
+    <p className="mb-5 text-sm text-muted">Você pode fechar esta janela para consultar a grade sem login.</p>
     <form onSubmit={submit} className="grid gap-4">
       <label className="label">Perfil<select autoFocus value={role} onChange={(e) => setRole(e.target.value as Role)} className="field" name="username" autoComplete="username">
         {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}

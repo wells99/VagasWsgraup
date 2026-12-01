@@ -1,24 +1,24 @@
-// Preparado para a próxima etapa. A aplicação usa o repositório JSON por enquanto.
+// MySQL/MariaDB (Hostinger). A ativação depende de DATA_STORE=prisma.
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "mysql"
 }
 
 model Schedule {
-  id        String   @id @default(cuid())
-  track     String   @default("interativo")
-  identityKey String @unique
-  code      String?
-  shift     String?
-  inauguralDate String?
-  openingDate String?
+  id        String   @id @default(cuid()) @db.VarChar(100)
+  track     String   @default("interativo") @db.VarChar(20)
+  identityKey String @unique @db.VarChar(191)
+  code      String?  @db.VarChar(30)
+  shift     String?  @db.VarChar(20)
+  inauguralDate String? @db.VarChar(10)
+  openingDate String? @db.VarChar(10)
   day       Int
-  start     String
-  end       String
+  start     String @db.VarChar(5)
+  end       String @db.VarChar(5)
   capacity  Int
   available Int?
   active    Boolean  @default(true)
@@ -28,13 +28,14 @@ model Schedule {
 }
 
 model BoardNotes {
-  track     String   @id
-  content   String
+  track     String   @id @db.VarChar(20)
+  content   String   @db.Text
   updatedAt DateTime @updatedAt
 }
 
 model BoardVersion {
   id        Int      @id @default(1)
+  schemaVersion Int  @default(2)
   revision  Int      @default(0)
-  updatedAt DateTime @updatedAt
+  updatedAt DateTime?
 }

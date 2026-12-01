@@ -23,7 +23,7 @@ let logs = "";
 async function start() {
   child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
     cwd: process.cwd(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", SCHEDULES_FILE: join(directory, "schedules.json"), AUTH_ADM_PASSWORD: passwords.adm, AUTH_VENDEDOR_PASSWORD: passwords.vendedor, AUTH_GRADE_PASSWORD: passwords.grade, AUTH_SESSION_SECRET: "segredo-exclusivo-do-teste-api-com-32-caracteres", AUTH_COOKIE_SECURE: "false" }
+    env: { ...process.env, DATA_STORE: "json", NEXT_TELEMETRY_DISABLED: "1", SCHEDULES_FILE: join(directory, "schedules.json"), AUTH_ADM_PASSWORD: passwords.adm, AUTH_VENDEDOR_PASSWORD: passwords.vendedor, AUTH_GRADE_PASSWORD: passwords.grade, AUTH_SESSION_SECRET: "segredo-exclusivo-do-teste-api-com-32-caracteres", AUTH_COOKIE_SECURE: "false" }
   });
   child.stdout?.on("data", (chunk) => { logs += chunk.toString(); });
   child.stderr?.on("data", (chunk) => { logs += chunk.toString(); });

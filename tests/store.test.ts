@@ -7,6 +7,7 @@ import { mutateBoard, readBoard } from "../src/lib/store";
 
 test("persistência compartilhada, concorrência e proteção contra arquivo corrompido", async () => {
   const folder = await mkdtemp(join(tmpdir(), "vagas-store-"));
+  process.env.DATA_STORE = "json"; // Nunca consulta banco real, mesmo com variáveis herdadas do shell.
   process.env.SCHEDULES_FILE = join(folder, "schedules.json");
   try {
     const initial = await readBoard();

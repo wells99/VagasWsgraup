@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { publicBoard, type Board, type Mutation, type Role } from "@/lib/domain";
+import { schedulePageDeadline } from "@/lib/page-deadline";
 
 export function useBoard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [role, setRole] = useState<Role | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [live, setLive] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -15,6 +17,13 @@ export function useBoard() {
   const liveRef = useRef(false);
   const saving = useRef(false);
   const etag = useRef("");
+  const sessionRequest = useRef(0);
+  const reloading = useRef(false);
+  const reloadPage = useCallback(() => {
+    if (reloading.current) return;
+    reloading.current = true;
+    window.location.reload();
+  }, []);
 
   const accept = useCallback((next: Board) => {
     if (boardRef.current && next.revision < boardRef.current.revision) return;
@@ -32,17 +41,28 @@ export function useBoard() {
     accept(next);
   }, [accept]);
   const refreshSession = useCallback(async () => {
+    const requestId = ++sessionRequest.current;
     const response = await fetch("/api/auth", { cache: "no-store" });
     const session = await response.json();
     if (!response.ok) throw new Error(session.error);
+    // Uma verificação antiga não deve desfazer um login mais recente.
+    if (requestId !== sessionRequest.current) return roleRef.current;
+    const lostSession = roleRef.current !== null && session.role === null;
     const changed = roleRef.current !== session.role;
     roleRef.current = session.role;
     setRole(session.role);
     setExpiresAt(session.expiresAt);
+    setSessionReady(true);
     if (changed) etag.current = "";
+    if (lostSession) {
+      if (boardRef.current) accept(publicBoard(boardRef.current));
+      reloadPage();
+      return null;
+    }
     if (session.role === "grade") await fetchBoard();
     else if (boardRef.current) accept(publicBoard(boardRef.current));
-  }, [accept, fetchBoard]);
+    return session.role as Role | null;
+  }, [accept, fetchBoard, reloadPage]);
 
   useEffect(() => {
     void refreshSession().catch((e) => setError(e instanceof Error ? e.message : "Não foi possível conferir o login."));
@@ -93,11 +113,10 @@ export function useBoard() {
     const expire = () => {
       roleRef.current = null; setRole(null); setExpiresAt(null); etag.current = "";
       if (boardRef.current) accept(publicBoard(boardRef.current));
-      setNotice("Sua sessão expirou. Faça login novamente para editar.");
+      reloadPage();
     };
-    const timer = setTimeout(expire, Math.max(0, expiresAt - Date.now()));
-    return () => clearTimeout(timer);
-  }, [accept, expiresAt]);
+    return schedulePageDeadline(expiresAt, expire);
+  }, [accept, expiresAt, reloadPage]);
 
   async function mutate(mutation: Mutation): Promise<boolean> {
     if (!liveRef.current) { setError("Conexão interrompida. Aguarde a atualização automática antes de editar."); return false; }
@@ -106,7 +125,7 @@ export function useBoard() {
     try {
       const response = await fetch("/api/schedules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(mutation) });
       const data = await response.json();
-      if (response.status === 401) { roleRef.current = null; setRole(null); setExpiresAt(null); }
+      if (response.status === 401) { roleRef.current = null; setRole(null); setExpiresAt(null); reloadPage(); }
       if (response.status === 409) {
         await fetchBoard();
         setNotice("Outra pessoa alterou a grade. Confira os valores atualizados antes de tentar novamente.");
@@ -121,9 +140,10 @@ export function useBoard() {
     try {
       const response = await fetch("/api/auth", { method: "DELETE" });
       if (!response.ok) throw new Error("Não foi possível sair. Tente novamente.");
+      sessionRequest.current++;
       roleRef.current = null; setRole(null); setExpiresAt(null); etag.current = ""; setNotice("");
       if (boardRef.current) accept(publicBoard(boardRef.current));
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível sair."); }
   }
-  return { board, role, live, error, notice, setError, setNotice, refreshSession, mutate, logout };
+  return { board, role, sessionReady, live, error, notice, setError, setNotice, refreshSession, reloadPage, mutate, logout };
 }

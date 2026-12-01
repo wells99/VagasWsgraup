@@ -17,7 +17,7 @@ export function NotesModal({ track, text, revision, saveError, onSave, onClose }
       <label className="label">{TRACK_LABELS[track]}<textarea autoFocus value={value} onChange={(event) => setValue(event.target.value)} rows={12} maxLength={12000} className="field resize-y text-sm leading-relaxed" placeholder="Informe avisos, datas e orientações para os vendedores." /></label>
       <p className="text-xs text-muted">As observações ficam públicas e aparecem automaticamente para todos que estiverem com o quadro aberto.</p>
       {saveError && <p role="alert" className="text-sm text-[#9b3328]">{saveError}</p>}
-      <div className="flex justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="button">Cancelar</button><button type="submit" disabled={busy} className="button primary">{busy ? "Salvando…" : "Salvar observações"}</button></div>
+      <div className="modal-actions flex justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="button">Cancelar</button><button type="submit" disabled={busy} className="button primary">{busy ? "Salvando…" : "Salvar observações"}</button></div>
     </form>
   </Modal>;
 }

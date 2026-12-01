@@ -9,11 +9,16 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:api": "tsx scripts/test-api.ts",
+    "test:db": "tsx scripts/test-database.ts",
+    "postinstall": "prisma generate",
     "prisma:validate": "prisma validate",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "db:deploy": "prisma migrate deploy",
+    "db:import": "tsx scripts/import-data.ts"
   },
   "dependencies": {
     "@fontsource/geist": "^5.2.8",
+    "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.0.0",
     "next": "^16.0.0",
     "react": "^19.2.0",
@@ -32,5 +37,7 @@
     "tsx": "^4.20.0",
     "typescript": "^5.9.0"
   },
-  "engines": { "node": ">=22.12.0" }
+  "engines": {
+    "node": ">=22.12.0"
+  }
 }

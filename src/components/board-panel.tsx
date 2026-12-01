@@ -3,24 +3,40 @@
 import { Fragment, useEffect, useState } from "react";
 import { DAYS, ROLE_LABELS, TRACK_LABELS, trackOf, type Slot, type Track } from "@/lib/domain";
 import { useBoard } from "@/hooks/use-board";
+import { useIsMobile } from "@/hooks/use-is-mobile";
+import { GUEST_RELOAD_MS, schedulePageDeadline } from "@/lib/page-deadline";
 import { StudentsInput } from "./students-input";
 import { LoginModal } from "./login-modal";
 import { NotesModal } from "./notes-modal";
 import { BoardNotes } from "./board-notes";
 import { SlotModal } from "./slot-modal";
+import { MobileActions, type MobileAction } from "./mobile-actions";
+import { EnrollmentModal } from "./enrollment-modal";
+import { ShortcutModal } from "./shortcut-modal";
 
 const number = new Intl.NumberFormat("pt-BR");
 const date = (value?: string) => value ? value.split("-").reverse().join("/") : "--";
 
 export function BoardPanel() {
-  const { board, role, live, error, notice, setError, setNotice, refreshSession, mutate, logout } = useBoard();
+  const { board, role, sessionReady, live, error, notice, setError, setNotice, refreshSession, reloadPage, mutate, logout } = useBoard();
+  const mobile = useIsMobile();
   const [track, setTrack] = useState<Track>("interativo");
   const [day, setDay] = useState<number | null>(null);
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [editor, setEditor] = useState<{ slot: Slot | null; revision: number } | null>(null);
+  const [editor, setEditor] = useState<{ slot: Slot | null; track: Track; revision: number } | null>(null);
+  const [mobileAction, setMobileAction] = useState<MobileAction | null>(null);
   const [notesEditor, setNotesEditor] = useState<{ track: Track; text: string; revision: number } | null>(null);
+  useEffect(() => { if (sessionReady) setLoginOpen(role === null); }, [role, sessionReady]);
+  useEffect(() => {
+    if (!sessionReady || role !== null) return;
+    return schedulePageDeadline(Date.now() + GUEST_RELOAD_MS, () => {
+      // Confere o cookie antes de recarregar: outra aba pode ter feito login.
+      void refreshSession().then((currentRole) => { if (currentRole === null) reloadPage(); }).catch(reloadPage);
+    });
+  }, [role, sessionReady, refreshSession, reloadPage]);
   useEffect(() => { if (role !== "grade") setEditor(null); if (role !== "grade" && role !== "adm") setNotesEditor(null); }, [role]);
+  useEffect(() => { setMobileAction(null); }, [role]);
   useEffect(() => { if (day !== null && board && !board.slots.some((s) => trackOf(s) === track && s.day === day)) setDay(null); }, [board, day, track]);
 
   const category = board?.slots.filter((s) => trackOf(s) === track) ?? [];
@@ -32,7 +48,8 @@ export function BoardPanel() {
   const shown = category.filter((s) => (day === null || s.day === day) && (!onlyAvailable || (s.active && (s.available ?? 0) > 0)));
   const notes = board?.notes[track] ?? "";
   const canEditNotes = role === "adm" || role === "grade";
-  const columnCount = role ? 5 : 4;
+  const rowActions = Boolean(role) && !mobile;
+  const columnCount = rowActions ? 5 : 4;
 
   return <>
     <header className="bg-[#183b2b] text-white">
@@ -48,12 +65,12 @@ export function BoardPanel() {
       </div>
     </header>
 
-    <main className="page-width pb-[60px] pt-[46px] max-[620px]:py-[30px]">
+    <main className="page-width pb-[60px] pt-[46px] max-[620px]:pb-[180px] max-[620px]:pt-[30px]">
       <h1 className="m-0 text-[clamp(2rem,5vw,3.25rem)] leading-[1.06] font-semibold tracking-[-.07em]">Horários e vagas</h1>
       <div role="tablist" aria-label="Escolher grade" className="mt-5 flex w-fit flex-wrap gap-1 rounded-lg border border-line bg-white p-1">
         {(["interativo", "tecnico"] as const).map((value) => <button key={value} id={`aba-${value}`} type="button" role="tab" aria-selected={track === value} aria-controls={`quadro-${value}`} onClick={() => { setTrack(value); setDay(null); }} className={`rounded-md px-3 py-2 text-sm font-semibold ${track === value ? "bg-green text-white" : "text-green hover:bg-[#e8f1e8]"}`}>{value === "interativo" ? "Grade semanal" : "Grade Técnico"}</button>)}
       </div>
-      <BoardNotes key={track} track={track} text={notes} loading={!board} canEdit={canEditNotes} disabled={!board || !live} onEdit={() => { if (board) { setError(""); setNotesEditor({ track, text: notes, revision: board.revision }); } }} />
+      <BoardNotes key={track} track={track} text={notes} loading={!board} canEdit={canEditNotes && !mobile} disabled={!board || !live} onEdit={() => { if (board) { setError(""); setNotesEditor({ track, text: notes, revision: board.revision }); } }} />
       {error && <p role="alert" className="mb-4 text-sm text-[#9b3328]">{error}</p>}
       {!live && <p role="status" className="mb-4 rounded-lg border border-[#ead3a9] bg-[#fff7e8] px-3 py-2 text-sm text-[#744d14]">{board ? "Reconectando automaticamente. As edições ficam pausadas até confirmar os dados atuais." : "Conectando ao quadro ao vivo…"}</p>}
       {pending > 0 && <p role="status" className="mb-4 text-sm text-[#744d14]">{pending} horário(s) aguardando o Adm preencher os dados atuais.</p>}
@@ -71,7 +88,7 @@ export function BoardPanel() {
           <h2 className="text-xl font-semibold tracking-[-.035em]">{track === "tecnico" ? "Grade Técnico" : "Grade semanal"}</h2>
           <div className="flex flex-wrap items-center gap-3">
             <span aria-label={live ? "Atualização automática ativa" : "Atualização automática reconectando"} className={`flex items-center gap-1.5 text-xs ${live ? "text-green" : "text-[#744d14]"}`}><span aria-hidden="true" className={`size-1.5 rounded-full ${live ? "bg-[#4f8a60]" : "bg-[#9d6a20]"}`} />{live ? "Ao vivo" : "Reconectando"}</span>
-            {role === "grade" && <button type="button" disabled={!board || !live} onClick={() => { if (board) { setError(""); setEditor({ slot: null, revision: board.revision }); } }} className="button py-1.5 text-sm">{track === "tecnico" ? "Nova turma" : "Novo horário"}</button>}
+            {role === "grade" && !mobile && <button type="button" disabled={!board || !live} onClick={() => { if (board) { setError(""); setEditor({ slot: null, track, revision: board.revision }); } }} className="button py-1.5 text-sm">{track === "tecnico" ? "Nova turma" : "Novo horário"}</button>}
           </div>
         </div>
         <div role="tabpanel" id={`quadro-${track}`} aria-labelledby={`aba-${track}`}>
@@ -85,29 +102,30 @@ export function BoardPanel() {
           {!board || !shown.length ? <p className="border-t border-line px-[18px] py-[30px] text-center text-muted">{!board ? "Carregando horários…" : onlyAvailable ? "Nenhum horário com vagas neste filtro." : "Nenhum horário cadastrado."}</p>
             : <div className="overflow-x-auto"><table aria-label={`Horários e vagas: ${TRACK_LABELS[track]}`} className="w-full table-fixed border-collapse tabular-nums">
               <colgroup>
-                <col style={{ width: role === "grade" ? "28%" : role ? "32%" : "42%" }} />
-                <col style={{ width: role === "grade" ? "14%" : role ? "16%" : "20%" }} />
+                <col style={{ width: !rowActions ? "42%" : role === "grade" ? "28%" : "32%" }} />
+                <col style={{ width: !rowActions ? "20%" : role === "grade" ? "14%" : "16%" }} />
                 <col style={{ width: "22%" }} />
-                <col style={{ width: role === "grade" ? "12%" : role ? "14%" : "16%" }} />
-                {role && <col style={{ width: role === "grade" ? "24%" : "16%" }} />}
+                <col style={{ width: !rowActions ? "16%" : role === "grade" ? "12%" : "14%" }} />
+                {rowActions && <col style={{ width: role === "grade" ? "24%" : "16%" }} />}
               </colgroup>
-              <thead><tr>{[track === "tecnico" ? "Turma / Horário" : "Horário", "Vagas livres", "Capacidade", "Alunos", ...(role ? ["Ação"] : [])].map((title, i) => <th key={title} scope="col" className={`border-y border-line bg-[#f4f7f3] px-4 py-3 text-center text-[.8rem] font-semibold text-muted max-[620px]:px-0.5 max-[620px]:py-[9px] max-[620px]:text-[.65rem] ${i === 0 ? "pl-[22px] text-left! max-[620px]:pl-2" : ""}`}>{title}</th>)}</tr></thead>
+              <thead><tr>{[track === "tecnico" ? "Turma / Horário" : "Horário", "Vagas livres", "Capacidade", "Alunos", ...(rowActions ? ["Ação"] : [])].map((title, i) => <th key={title} scope="col" className={`border-y border-line bg-[#f4f7f3] px-4 py-3 text-center text-[.8rem] font-semibold text-muted max-[620px]:px-0.5 max-[620px]:py-[9px] max-[620px]:text-[.65rem] ${i === 0 ? "pl-[22px] text-left! max-[620px]:pl-2" : ""}`}>{title}</th>)}</tr></thead>
               {DAYS.map((name, d) => {
                 const slots = shown.filter((s) => s.day === d);
                 return slots.length > 0 && <tbody key={name}>
                   <tr><th colSpan={columnCount} scope="rowgroup" className="border-b border-[#e7ede6] bg-[#f8faf7] px-4 py-3 pl-[22px] text-left text-[.81rem] font-semibold text-green max-[620px]:py-[9px] max-[620px]:pl-2">{name}</th></tr>
-                  {slots.map((slot) => <Fragment key={slot.id}>
+                  {slots.map((slot, index) => <Fragment key={slot.id}>
+                    {track === "tecnico" && index > 0 && <tr aria-hidden="true"><td colSpan={columnCount} className="h-2 border-y border-line bg-[#edf3ec] p-0" /></tr>}
                     <tr className={slot.active ? "" : "bg-[#f8faf7] text-muted"}>
                       <td className="table-cell table-first">
                         {slot.code && <div className="mb-1 text-[.85rem] font-bold text-green">{slot.code}<span className="ml-1 text-xs font-normal text-muted">{slot.shift}</span></div>}
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="whitespace-nowrap max-[380px]:text-[.72rem]">{slot.start} às {slot.end}</span>
                           {!slot.active && <span className="text-xs font-normal">Inativo</span>}
-                          {role === "grade" && <button type="button" disabled={!live} aria-label={`Editar horário: ${slot.code ?? name}, ${slot.start}`} onClick={() => { setError(""); setEditor({ slot, revision: board.revision }); }} className="text-xs font-normal text-green underline underline-offset-2">Editar</button>}
+                          {role === "grade" && !mobile && <button type="button" disabled={!live} aria-label={`Editar horário: ${slot.code ?? name}, ${slot.start}`} onClick={() => { setError(""); setEditor({ slot, track: trackOf(slot), revision: board.revision }); }} className="text-xs font-normal text-green underline underline-offset-2">Editar</button>}
                         </div>
                       </td>
                       <td className="table-cell"><span title={slot.available === null ? "Aguardando preenchimento pelo Adm" : undefined} className={`inline-grid min-w-[34px] place-items-center rounded-[6px] px-2 py-1 text-[.87rem] font-bold max-[620px]:min-w-[26px] max-[620px]:px-[5px] ${slot.available === null ? "bg-[#fff0d6] text-[#744d14]" : slot.available === 0 ? "bg-[#f2ebe8] text-[#7c4233]" : "bg-[#dfefe2] text-[#175538]"}`}>{slot.available === null ? "--" : number.format(slot.available)}</span></td>
                       <td className="table-cell">{number.format(slot.capacity)}</td>
-                      {role ? <StudentsInput key={`${slot.id}-${role}-${slot.available}`} slot={slot} role={role} disabled={!live} onSave={(students) => mutate({ action: "availability", id: slot.id, revision: board.revision, available: slot.capacity - students })} /> : <td className="table-cell">{slot.available === null ? "--" : number.format(slot.capacity - slot.available)}</td>}
+                      {role && rowActions ? <StudentsInput key={`${slot.id}-${role}-${slot.available}`} slot={slot} role={role} disabled={!live} onSave={(students) => mutate({ action: "availability", id: slot.id, revision: board.revision, available: slot.capacity - students })} /> : <td className="table-cell">{slot.available === null ? "--" : number.format(slot.capacity - slot.available)}</td>}
                     </tr>
                     {track === "tecnico" && <tr className="bg-[#fafcf9]"><td colSpan={columnCount} className="border-b border-line px-[22px] pb-3 pt-1 text-xs text-muted max-[620px]:px-2">Aula inaugural: {date(slot.inauguralDate)}<span className="mx-2">·</span>Abertura: {date(slot.openingDate)}</td></tr>}
                   </Fragment>)}
@@ -117,8 +135,11 @@ export function BoardPanel() {
         </div>
       </section>
     </main>
-    {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} onLogin={async () => { setLoginOpen(false); setNotice(""); await refreshSession(); }} />}
-    {editor && role === "grade" && <SlotModal slot={editor.slot} track={track} revision={editor.revision} saveError={error} onClose={() => setEditor(null)} onSave={mutate} />}
+    {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} onLogin={async () => { await refreshSession(); setLoginOpen(false); setNotice(""); }} />}
+    {mobile && role && board && <MobileActions role={role} disabled={!live} onOpen={(action) => { setError(""); setMobileAction(action); }} />}
+    {mobileAction === "enrollment" && board && (role === "adm" || role === "vendedor") && <EnrollmentModal board={board} role={role} track={track} live={live} saveError={error} onClearError={() => setError("")} onSave={mutate} onClose={() => setMobileAction(null)} />}
+    {(mobileAction === "notes" || mobileAction === "schedule") && board && (role === "grade" || (mobileAction === "notes" && role === "adm")) && <ShortcutModal kind={mobileAction} board={board} track={track} live={live} onClose={() => setMobileAction(null)} onNotes={(value) => { setMobileAction(null); setTrack(value); setDay(null); setNotesEditor({ track: value, text: board.notes[value], revision: board.revision }); }} onSlot={(value, slot) => { setMobileAction(null); setTrack(value); setDay(null); setEditor({ slot, track: value, revision: board.revision }); }} />}
+    {editor && role === "grade" && <SlotModal slot={editor.slot} track={editor.track} revision={editor.revision} saveError={error} onClose={() => setEditor(null)} onSave={mutate} />}
     {notesEditor && canEditNotes && <NotesModal {...notesEditor} saveError={error} onSave={mutate} onClose={() => setNotesEditor(null)} />}
   </>;
 }

@@ -53,7 +53,7 @@ export function SlotModal({ slot, track: initialTrack, revision, saveError, onCl
       {track === "tecnico" && <div className="grid grid-cols-2 gap-3"><label className="label">Aula inaugural<input type="date" className="field" value={inauguralDate} onChange={(e) => setInauguralDate(e.target.value)} /></label><label className="label">Data de abertura<input type="date" className="field" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} /></label></div>}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-4 accent-green" /> Horário ativo</label>
       {(error || saveError) && <p role="alert" className="text-sm text-[#9b3328]">{error || saveError}</p>}
-      <div className="mt-1 flex justify-end gap-2">
+      <div className="modal-actions mt-1 flex justify-end gap-2">
         <button type="button" onClick={onClose} className="button" disabled={busy}>Cancelar</button>
         <button type="submit" disabled={busy} className="button primary">{busy ? "Salvando…" : "Salvar horário"}</button>
       </div>
