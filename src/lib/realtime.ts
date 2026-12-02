@@ -5,8 +5,8 @@ import type { Board } from "./domain";
 import { usesDatabase } from "./database-config";
 
 type Hub = { emitter: EventEmitter; subscribers: number; stop: (() => void) | null; latest: Board | null };
-const globalHub = globalThis as typeof globalThis & { schedulesHubV3?: Hub };
-const hub = globalHub.schedulesHubV3 ??= { emitter: new EventEmitter().setMaxListeners(0), subscribers: 0, stop: null, latest: null };
+const globalHub = globalThis as typeof globalThis & { schedulesHubV4?: Hub };
+const hub = globalHub.schedulesHubV4 ??= { emitter: new EventEmitter().setMaxListeners(0), subscribers: 0, stop: null, latest: null };
 export function notifyBoardChanged(board: Board) {
   if (hub.latest?.revision === board.revision && hub.latest.updatedAt === board.updatedAt) return;
   if (hub.latest && hub.latest.revision > board.revision) return;

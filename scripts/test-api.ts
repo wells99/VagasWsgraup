@@ -1,11 +1,11 @@
 import { strict as assert } from "node:assert";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
-import type { Board, Mutation, Role } from "../src/lib/domain";
+import { initialBoard, type Board, type Mutation, type Role } from "../src/lib/domain";
 
 // Usa build de produção e arquivo temporário. Nunca altera os dados do painel.
 async function main() {
@@ -61,9 +61,14 @@ async function change(cookie: string, mutation: Mutation, expected = 200) {
 }
 
 try {
+  // Exercita a aplicação nova sobre um arquivo da versão anterior, apenas no temporário.
+  const seed = initialBoard();
+  await writeFile(join(directory, "schedules.json"), JSON.stringify({ ...seed, schemaVersion: 2, notes: { interativo: seed.notes.interativo, tecnico: seed.notes.presencial }, slots: seed.slots.map((slot) => slot.track === "presencial" ? { ...slot, track: "tecnico", id: slot.id.replace("presencial-", "tecnico-") } : slot) }));
   await start();
-  const page = await fetch(base); assert.equal(page.status, 200); assert.match(await page.text(), /Horários e vagas/);
-  const initial = await board(); assert.equal(initial.slots.length, 37); assert.ok(initial.slots.filter((slot) => slot.track !== "tecnico").every((slot) => slot.available === slot.capacity));
+  const page = await fetch(base); assert.equal(page.status, 200);
+  const html = await page.text(); assert.match(html, /Horários e vagas/); assert.match(html, /Grade Presencial/); assert.doesNotMatch(html, /Grade Técnico/);
+  const initial = await board(); assert.equal(initial.slots.length, 37); assert.ok(initial.slots.filter((slot) => slot.track !== "presencial").every((slot) => slot.available === slot.capacity));
+  assert.equal(initial.schemaVersion, 3); assert.equal("tecnico" in initial.notes, false);
   const firstRead = await fetch(`${base}/api/schedules`);
   const tag = firstRead.headers.get("etag")!;
   const unchanged = await fetch(`${base}/api/schedules`, { headers: { "If-None-Match": tag } });
@@ -102,8 +107,8 @@ try {
   try {
     const ready: Board = await nextEvent("ready");
     assert.equal(ready.slots.length, 37);
-    assert.equal(ready.slots.filter((slot) => slot.track === "tecnico").length, 8);
-    assert.match(ready.notes.tecnico, /CEC04-T/);
+    assert.equal(ready.slots.filter((slot) => slot.track === "presencial").length, 8);
+    assert.match(ready.notes.presencial, /CEC04-T/);
     const started = Date.now();
     const update = nextEvent("update");
     await change(vendor, mutation);
@@ -128,30 +133,33 @@ try {
     const session = await fetch(`${base}/api/auth`, { headers: { Cookie: cookie } });
     assert.equal((await session.json()).role, "adm");
   }
-  await change(adm, { ...mutation, revision: 1, available: 8 }, 403);
-  await change(adm, { ...mutation, revision: 1, available: 10 });
+  await change(adm, { ...mutation, revision: 1, available: 6 }); // Adiciona três alunos em uma gravação.
+  assert.equal((await board()).slots.find((slot) => slot.id === id)!.available, 6);
+  await change(adm, { ...mutation, revision: 1, available: 7 }, 409);
+  await change(adm, { ...mutation, revision: 2, available: 11 }, 400);
+  await change(adm, { ...mutation, revision: 2, available: 10 });
   const grade = await login("grade");
   const duplicateGrade = await fetch(`${base}/api/auth`, { method: "POST", headers: { Origin: base, "Content-Type": "application/json" }, body: JSON.stringify({ role: "grade", password: passwords.grade }) });
   assert.equal(duplicateGrade.status, 409);
-  const saved = await change(grade, { action: "save", revision: 2, slot: { day: 6, start: "08:00", end: "10:00", capacity: 1, available: null, active: true } });
+  const saved = await change(grade, { action: "save", revision: 3, slot: { day: 6, start: "08:00", end: "10:00", capacity: 1, available: null, active: true } });
   const created: Board = await saved.json();
   const newSlot = created.slots.find((slot) => slot.day === 6)!;
-  await change(vendor, { action: "availability", revision: 3, id: newSlot.id, available: 1 }, 403);
-  await change(adm, { action: "availability", revision: 3, id: newSlot.id, available: 1 });
+  await change(vendor, { action: "availability", revision: 4, id: newSlot.id, available: 1 }, 403);
+  await change(adm, { action: "availability", revision: 4, id: newSlot.id, available: 1 });
   // Duas sessões tentam vender exatamente a mesma última vaga.
-  const concurrent = await Promise.all([vendor, secondVendor].map((cookie) => fetch(`${base}/api/schedules`, { method: "POST", headers: { Origin: base, "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ action: "availability", revision: 4, id: newSlot.id, available: 0 }) })));
+  const concurrent = await Promise.all([adm, secondVendor].map((cookie) => fetch(`${base}/api/schedules`, { method: "POST", headers: { Origin: base, "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ action: "availability", revision: 5, id: newSlot.id, available: 0 }) })));
   assert.deepEqual(concurrent.map((response) => response.status).sort(), [200, 409]);
   assert.equal((await board()).slots.find((slot) => slot.id === newSlot.id)!.available, 0);
-  await change(vendor, { action: "availability", revision: 5, id: newSlot.id, available: -1 }, 400);
+  await change(vendor, { action: "availability", revision: 6, id: newSlot.id, available: -1 }, 400);
   await stop(); await start();
-  const persisted = await board(); assert.equal(persisted.revision, 5); assert.equal(persisted.slots.length, 38);
-  const disable = await change(grade, { action: "save", revision: 5, id: newSlot.id, slot: { day: 6, start: "08:00", end: "10:00", capacity: 1, available: 0, active: false } });
+  const persisted = await board(); assert.equal(persisted.revision, 6); assert.equal(persisted.slots.length, 38);
+  const disable = await change(grade, { action: "save", revision: 6, id: newSlot.id, slot: { day: 6, start: "08:00", end: "10:00", capacity: 1, available: 0, active: false } });
   assert.equal((await disable.json()).slots.length, 38);
   assert.equal((await board()).slots.length, 37);
-  await change(grade, { action: "delete", revision: 6, id: newSlot.id });
-  await change(vendor, { action: "notes", revision: 7, track: "tecnico", text: "Não autorizado" }, 403);
-  await change(adm, { action: "notes", revision: 7, track: "tecnico", text: "Observação atualizada pelo Adm" });
-  assert.equal((await board()).notes.tecnico, "Observação atualizada pelo Adm");
+  await change(grade, { action: "delete", revision: 7, id: newSlot.id });
+  await change(vendor, { action: "notes", revision: 8, track: "presencial", text: "Não autorizado" }, 403);
+  await change(adm, { action: "notes", revision: 8, track: "presencial", text: "Observação atualizada pelo Adm" });
+  assert.equal((await board()).notes.presencial, "Observação atualizada pelo Adm");
   assert.equal((await board()).notes.interativo, "");
   const changedTag = await fetch(`${base}/api/schedules`, { headers: { "If-None-Match": tag } });
   assert.equal(changedTag.status, 200); assert.notEqual(changedTag.headers.get("etag"), tag);

@@ -79,13 +79,27 @@ async function main() {
       board.slots[0].available = null;
       board.slots[1].active = false;
       await importDatabaseBoard(board);
+      // Simula o banco existente da versão anterior, usando só o servidor temporário.
+      await admin.query("UPDATE Schedule SET track='tecnico', identityKey=REPLACE(identityKey, 'presencial:', 'tecnico:') WHERE track='presencial'");
+      await admin.query("UPDATE BoardNotes SET track='tecnico' WHERE track='presencial'");
+      await admin.query("UPDATE BoardVersion SET schemaVersion=2, updatedAt=CURRENT_TIMESTAMP(3) WHERE id=1");
       const loaded = await readBoard(true);
       assert.equal(loaded.slots.length, 37);
       assert.equal(loaded.revision, 14);
       assert.deepEqual(loaded.notes, board.notes);
       for (const slot of board.slots) assert.deepEqual(loaded.slots.find((row) => row.id === slot.id), { ...slot, track: slot.track ?? "interativo" });
       await assert.rejects(() => importDatabaseBoard(board), /já contêm dados/);
-      const created = await mutateBoard("grade", { action: "save", revision: 14, slot: { track: "interativo", day: 6, start: "22:00", end: "23:00", capacity: 1, available: 1, active: true } });
+      assert.equal(loaded.schemaVersion, 3);
+      const editedNote = await mutateBoard("adm", { action: "notes", track: "presencial", revision: loaded.revision, text: loaded.notes.presencial });
+      assert.equal(Number((await admin.query("SELECT COUNT(*) AS total FROM BoardNotes WHERE track='tecnico'"))[0].total), 0);
+      const renameSql = await readFile("prisma/migrations/20261201010000_presencial/migration.sql", "utf8");
+      for (const statement of renameSql.split(";").filter((value) => value.trim())) await admin.query(statement);
+      const migrated = await readBoard(true);
+      assert.equal(migrated.revision, editedNote.revision + 1);
+      assert.deepEqual(migrated.slots, loaded.slots);
+      assert.deepEqual(migrated.notes, loaded.notes);
+      assert.equal(Number((await admin.query("SELECT COUNT(*) AS total FROM Schedule WHERE track='tecnico'"))[0].total), 0);
+      const created = await mutateBoard("grade", { action: "save", revision: migrated.revision, slot: { track: "interativo", day: 6, start: "22:00", end: "23:00", capacity: 1, available: 1, active: true } });
       const last = created.slots.find((slot) => slot.day === 6)!;
       const mutation: Mutation = { action: "availability", id: last.id, revision: created.revision, available: 0 };
       const { subscribeBoard, notifyBoardChanged } = await import("../src/lib/realtime");
@@ -104,11 +118,13 @@ async function main() {
       assert.equal(sold.slots.find((slot) => slot.id === last.id)!.available, 0);
       assert.equal(sold.revision, created.revision + 1);
       const freed = await mutateBoard("adm", { action: "availability", id: last.id, revision: sold.revision, available: 1 });
-      await assert.rejects(() => mutateBoard("adm", { action: "availability", id: last.id, revision: freed.revision, available: 0 }), (error: unknown) => error instanceof AppError && error.status === 403);
-      assert.equal((await readBoard(true)).revision, freed.revision);
+      const added = await mutateBoard("adm", { action: "availability", id: last.id, revision: freed.revision, available: 0 });
+      assert.equal(added.slots.find((slot) => slot.id === last.id)!.available, 0);
+      await assert.rejects(() => mutateBoard("adm", { action: "availability", id: last.id, revision: added.revision, available: 2 }), (error: unknown) => error instanceof AppError && error.status === 400);
+      assert.equal((await readBoard(true)).revision, added.revision);
       // Texto de 12 mil caracteres multibyte, limite permitido no editor.
-      const notes = await mutateBoard("adm", { action: "notes", track: "tecnico", revision: freed.revision, text: "📝".repeat(6000) });
-      assert.equal((await readBoard(true)).notes.tecnico, notes.notes.tecnico);
+      const notes = await mutateBoard("adm", { action: "notes", track: "presencial", revision: added.revision, text: "📝".repeat(6000) });
+      assert.equal((await readBoard(true)).notes.presencial, notes.notes.presencial);
       const { id: slotId, ...slotFields } = last;
       const changed = await mutateBoard("grade", { action: "save", id: slotId, revision: notes.revision, slot: { ...slotFields, active: false } });
       assert.equal(changed.slots.find((slot) => slot.id === last.id)!.active, false);

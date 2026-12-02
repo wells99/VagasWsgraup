@@ -35,7 +35,7 @@ model BoardNotes {
 
 model BoardVersion {
   id        Int      @id @default(1)
-  schemaVersion Int  @default(2)
+  schemaVersion Int  @default(3)
   revision  Int      @default(0)
   updatedAt DateTime?
 }

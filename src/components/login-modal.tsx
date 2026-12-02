@@ -5,7 +5,7 @@ import { ROLE_LABELS, ROLES, type Role } from "@/lib/domain";
 import { Modal } from "./modal";
 
 export function LoginModal({ onClose, onLogin }: { onClose: () => void; onLogin: (role: Role) => Promise<void> }) {
-  const [role, setRole] = useState<Role>("vendedor");
+  const [role, setRole] = useState<Role>("adm");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

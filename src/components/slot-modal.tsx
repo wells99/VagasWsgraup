@@ -25,7 +25,7 @@ export function SlotModal({ slot, track: initialTrack, revision, saveError, onCl
     if (available !== "" && Number(available) > Number(capacity)) { setError("As vagas livres não podem superar a capacidade."); return; }
     setBusy(true); setError("");
     const success = await onSave({ action: "save", revision, id: slot?.id, slot: { track, day, start, end, capacity: Number(capacity), available: available === "" ? null : Number(available), active,
-      ...(track === "tecnico" ? { code: code.trim(), shift, ...(inauguralDate ? { inauguralDate } : {}), ...(openingDate ? { openingDate } : {}) } : {}) } });
+      ...(track === "presencial" ? { code: code.trim(), shift, ...(inauguralDate ? { inauguralDate } : {}), ...(openingDate ? { openingDate } : {}) } : {}) } });
     setBusy(false);
     if (success) onClose();
   }
@@ -39,7 +39,7 @@ export function SlotModal({ slot, track: initialTrack, revision, saveError, onCl
   return <Modal title={slot ? "Editar horário" : "Novo horário"} onClose={onClose}>
     <form onSubmit={save} className="grid gap-4">
       <label className="label">Grade<select autoFocus className="field" value={track} onChange={(e) => setTrack(e.target.value as Track)}>{TRACKS.map((value) => <option key={value} value={value}>{TRACK_LABELS[value]}</option>)}</select></label>
-      {track === "tecnico" && <div className="grid grid-cols-2 gap-3"><label className="label">Turma<input required maxLength={30} className="field" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Ex.: CEC03-M" /></label><label className="label">Turno<select className="field" value={shift} onChange={(e) => setShift(e.target.value as typeof shift)}>{["Manhã", "Tarde", "Noite", "Integral"].map((value) => <option key={value}>{value}</option>)}</select></label></div>}
+      {track === "presencial" && <div className="grid grid-cols-2 gap-3"><label className="label">Turma<input required maxLength={30} className="field" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Ex.: CEC03-M" /></label><label className="label">Turno<select className="field" value={shift} onChange={(e) => setShift(e.target.value as typeof shift)}>{["Manhã", "Tarde", "Noite", "Integral"].map((value) => <option key={value}>{value}</option>)}</select></label></div>}
       <label className="label">Dia da semana<select className="field" value={day} onChange={(e) => setDay(Number(e.target.value))}>{DAYS.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
       <div className="grid grid-cols-2 gap-3">
         <label className="label">Início<input required type="time" value={start} onChange={(e) => setStart(e.target.value)} className="field" /></label>
@@ -50,7 +50,7 @@ export function SlotModal({ slot, track: initialTrack, revision, saveError, onCl
         <label className="label">Vagas livres<input type="number" min={0} max={Number(capacity)} step={1} placeholder="--" value={available} onChange={(e) => setAvailable(e.target.value)} className="field" /></label>
       </div>
       <p className="-mt-2 text-xs text-muted">Deixe as vagas livres em branco para o Adm preencher depois.</p>
-      {track === "tecnico" && <div className="grid grid-cols-2 gap-3"><label className="label">Aula inaugural<input type="date" className="field" value={inauguralDate} onChange={(e) => setInauguralDate(e.target.value)} /></label><label className="label">Data de abertura<input type="date" className="field" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} /></label></div>}
+      {track === "presencial" && <div className="grid grid-cols-2 gap-3"><label className="label">Aula inaugural<input type="date" className="field" value={inauguralDate} onChange={(e) => setInauguralDate(e.target.value)} /></label><label className="label">Data de abertura<input type="date" className="field" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} /></label></div>}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-4 accent-green" /> Horário ativo</label>
       {(error || saveError) && <p role="alert" className="text-sm text-[#9b3328]">{error || saveError}</p>}
       <div className="modal-actions mt-1 flex justify-end gap-2">

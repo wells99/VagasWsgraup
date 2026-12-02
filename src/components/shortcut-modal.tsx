@@ -10,7 +10,7 @@ export function ShortcutModal({ kind, board, track: initialTrack, live, onNotes,
   kind: "notes" | "schedule"; board: Board; track: Track; live: boolean;
   onNotes: (track: Track) => void; onSlot: (track: Track, slot: Slot | null) => void; onClose: () => void;
 }) {
-  const [track, setTrack] = useState<Track>(kind === "notes" ? "tecnico" : initialTrack);
+  const [track, setTrack] = useState<Track>(kind === "notes" ? "presencial" : initialTrack);
   const [mode, setMode] = useState<"edit" | "new">("edit");
   const [id, setId] = useState<string | null>(null);
   const slot = board.slots.find((value) => value.id === id && trackOf(value) === track) ?? null;

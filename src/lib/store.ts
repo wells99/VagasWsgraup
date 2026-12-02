@@ -8,9 +8,9 @@ import { usesDatabase } from "./database-config";
 // Arquivo de execução, administrado fora dos artefatos de build.
 export function dataPath() { return resolve(/* turbopackIgnore: true */ process.env.SCHEDULES_FILE || "./data/schedules.json"); }
 type Cached = { signature: string; board: Board };
-const state = globalThis as typeof globalThis & { schedulesCacheV2?: Map<string, Cached>; schedulesReadsV2?: Map<string, Promise<Board>> };
-const cache = state.schedulesCacheV2 ??= new Map();
-const reads = state.schedulesReadsV2 ??= new Map();
+const state = globalThis as typeof globalThis & { schedulesCacheV3?: Map<string, Cached>; schedulesReadsV3?: Map<string, Promise<Board>> };
+const cache = state.schedulesCacheV3 ??= new Map();
+const reads = state.schedulesReadsV3 ??= new Map();
 const signature = (s: Awaited<ReturnType<typeof stat>>) => `${s.mtimeMs}:${s.ctimeMs}:${s.size}:${s.ino}`;
 export async function readBoard(fresh = false): Promise<Board> {
   if (usesDatabase()) return (await import("./prisma-store")).readDatabaseBoard(fresh);

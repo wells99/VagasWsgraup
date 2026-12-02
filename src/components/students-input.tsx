@@ -10,7 +10,7 @@ export function StudentsInput({ slot, role, disabled, onSave }: { slot: Slot; ro
   const identity = slot.code ?? DAYS[slot.day];
   const label = `Alunos: ${identity}, ${slot.start} às ${slot.end}`;
   const min = role === "vendedor" ? students ?? 0 : 0;
-  const max = role === "adm" && students !== null ? students : slot.capacity;
+  const max = slot.capacity;
   const blocked = role === "vendedor" && slot.available === null;
   const valid = value !== "" && /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;
   const changed = value !== (students?.toString() ?? "");
@@ -26,7 +26,7 @@ export function StudentsInput({ slot, role, disabled, onSave }: { slot: Slot; ro
       <form id={formId} onSubmit={submit} className="flex flex-nowrap items-center justify-center gap-1">
         {changed ? <button type="submit" aria-label={`Salvar alunos: ${identity}, ${slot.start}`} disabled={disabled || busy || !valid} className="h-8 rounded bg-green px-1.5 text-xs text-white">Salvar</button> : <>
           {(role === "adm" || role === "grade") && <button type="button" aria-label={`Remover um aluno: ${identity}, ${slot.start}`} disabled={disabled || busy || students === null || students <= 0} onClick={() => void save(students! - 1)} className="size-8 shrink-0 rounded border border-[#c8d6cb] bg-white text-xs text-green">−1</button>}
-          {(role === "vendedor" || role === "grade") && <button type="button" aria-label={`Adicionar um aluno: ${identity}, ${slot.start}`} disabled={disabled || busy || students === null || students >= slot.capacity} onClick={() => void save(students! + 1)} className="size-8 shrink-0 rounded border border-[#c8d6cb] bg-white text-xs text-green">+1</button>}
+          <button type="button" aria-label={`Adicionar um aluno: ${identity}, ${slot.start}`} disabled={disabled || busy || students === null || students >= slot.capacity} onClick={() => void save(students! + 1)} className="size-8 shrink-0 rounded border border-[#c8d6cb] bg-white text-xs text-green">+1</button>
         </>}
       </form>
     </td>

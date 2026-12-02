@@ -10,7 +10,7 @@ async function main() {
   }
   // Exige o arquivo atual: sua ausência nunca importa uma grade inicial por engano.
   const board = decodeBoard(JSON.parse(await readFile(dataPath(), "utf8")));
-  console.log(JSON.stringify({ revision: board.revision, turmas: board.slots.length, profissionalizante: board.slots.filter((s) => trackOf(s) === "interativo").length, tecnico: board.slots.filter((s) => trackOf(s) === "tecnico").length, observacoes: Object.keys(board.notes) }, null, 2));
+  console.log(JSON.stringify({ revision: board.revision, turmas: board.slots.length, profissionalizante: board.slots.filter((s) => trackOf(s) === "interativo").length, presencial: board.slots.filter((s) => trackOf(s) === "presencial").length, observacoes: Object.keys(board.notes) }, null, 2));
   if (!args.includes("--apply")) {
     console.log("Simulação concluída. Nenhuma conexão ou gravação no banco.");
     return;

@@ -25,13 +25,17 @@ A estrutura foi copiada do quadro sincronizado em `localhost:3001` em **01/12/20
 
 A cópia está em `src/lib/initial-slots.ts`. Não há integração em execução com o Python, scraping, login externo, Google Fonts remoto ou consulta à fonte original. A fonte Geist é servida pela própria aplicação. O navegador consulta somente as APIs deste projeto.
 
-O arquivo de trabalho local foi posteriormente atualizado pela imagem `analise/01-12.jpeg`: o profissionalizante possui **26 horários ativos, capacidade 292, 235 alunos e 57 vagas livres**. Conforme a escolha do usuário, os três casos de 11 matrículas para capacidade 10 foram registrados com 10 alunos. Os horários de terça 08h–10h e 10h–12h e sexta 13h–15h, ausentes da imagem, foram desativados e continuam cadastrados. A atualização preservou o técnico e as observações e criou uma cópia de segurança em `data/schedules.json.before-professional-01-12.*.json`. A futura importação `db:import -- --apply` usa esse arquivo de trabalho atualizado, incluindo os horários inativos; a configuração inicial acima só se aplica quando não existe arquivo salvo.
+O arquivo de trabalho local foi posteriormente atualizado pela imagem `analise/01-12.jpeg`: o profissionalizante possui **26 horários ativos, capacidade 292, 235 alunos e 57 vagas livres**. Conforme a escolha do usuário, os três casos de 11 matrículas para capacidade 10 foram registrados com 10 alunos. Os horários de terça 08h–10h e 10h–12h e sexta 13h–15h, ausentes da imagem, foram desativados e continuam cadastrados. A atualização preservou o Presencial e as observações e criou uma cópia de segurança em `data/schedules.json.before-professional-01-12.*.json`. A futura importação `db:import -- --apply` usa esse arquivo de trabalho atualizado, incluindo os horários inativos; a configuração inicial acima só se aplica quando não existe arquivo salvo.
 
 ## Grades e observações
 
-Os atalhos **Grade semanal** e **Grade Técnico** alternam o quadro, seus totais, filtros por dia e observações. As oito turmas técnicas usam a imagem mais recente `analise/01-12.jpeg`, em `src/lib/technical-seed.ts`: capacidade total 323, 91 matrículas e saldo de 232 vagas livres. A carga técnica mantém os números da imagem, enquanto a grade interativa mantém os números já salvos. O arquivo antigo é lido em formato atualizado sem apagar contagens nem restaurar horários excluídos; o novo formato é persistido na próxima gravação normal.
+Os atalhos **Grade semanal** e **Grade Presencial** alternam o quadro, seus totais, filtros por dia e observações. As oito turmas presenciais usam a imagem mais recente `analise/01-12.jpeg`, em `src/lib/presencial-seed.ts`: capacidade total 323, 91 matrículas e saldo de 232 vagas livres. A carga presencial mantém os números da imagem, enquanto a grade interativa mantém os números já salvos. O arquivo antigo é lido em formato atualizado sem apagar contagens nem restaurar horários excluídos; o novo formato é persistido na próxima gravação normal.
 
-As turmas técnicas incluem código, turno, dia, horário, aula inaugural e data de abertura quando informada. A imagem traz duas datas para a aula inaugural de CEC04-T: 06/02/2027 na tabela e 13/02/2027 na observação. Ambas foram preservadas e sinalizadas nas observações para conferência pelo Adm.
+As turmas presenciais incluem código, turno, dia, horário, aula inaugural e data de abertura quando informada. A imagem traz duas datas para a aula inaugural de CEC04-T: 06/02/2027 na tabela e 13/02/2027 na observação. Ambas foram preservadas e sinalizadas nas observações para conferência pelo Adm.
+
+A categoria usa `presencial` no código, nas APIs e nas novas gravações. O formato atual dos dados é a versão 3. A leitura converte automaticamente o nome anterior para `presencial`, inclusive a chave das observações, preservando IDs, matrículas, datas, revisão e turmas desativadas ou excluídas. Os registros existentes não precisam ser recadastrados e o nome anterior permanece apenas na compatibilidade e nos testes de migração.
+
+Para bancos que já receberam a carga anterior, a migração adicional `prisma/migrations/20261201010000_presencial/migration.sql` padroniza a categoria, a chave de unicidade e a chave das observações. Ela usa a mesma trava das gravações do painel e não altera IDs, capacidades ou matrículas. A aplicação também lê e edita os registros antigos antes dessa migração. **A migração remota não foi executada nesta alteração.** Quando for aplicá-la, pare as instâncias do painel, execute `npm run db:deploy`, compile e reinicie. Não repita `db:import -- --apply` em um banco já preenchido.
 
 **Adm e Grade** podem editar as observações de cada categoria na área acima dos cartões. Visitantes e vendedores as veem automaticamente. Observações, matrículas e alterações estruturais usam a mesma fila e a mesma revisão da grade.
 
@@ -42,12 +46,14 @@ Avisos longos começam recolhidos, com aproximadamente 30% da altura original (r
 Até 620px, a tabela mostra apenas os dados. Os controles por linha continuam disponíveis no computador. No celular, os atalhos circulares ficam fixos à direita, 104px acima da borda inferior, além da área segura do dispositivo:
 
 - Vendedor: botão verde com pessoa e sinal de adição, para adicionar um aluno.
-- Adm: botão vermelho suave com pessoa e sinal de remoção, para remover um aluno, e botão azul claro de anotações para editar observações.
+- Adm: botão verde para adicionar um aluno, vermelho suave para remover um aluno e azul claro de anotações para editar observações.
 - Grade: atalhos para observações e para editar uma grade/horário ou abrir o cadastro de um novo registro.
 
 O modal permite escolher grade, dia e turma/horário somente por cliques. A alteração de alunos exige a seleção explícita e uma confirmação; não há horário pré-selecionado. A lista acompanha as atualizações ao vivo e uma revisão alterada exige selecionar novamente antes de confirmar. Turmas lotadas não permitem adicionar alunos; horários sem alunos não permitem remover. O Adm também consegue preencher contagens pendentes (`--`) com um seletor de quantidade.
 
-O atalho de observações inicia com **Técnico** selecionado. Depois de confirmar a categoria, abre o editor existente com o texto atual. O atalho do Grade abre o formulário existente com os dados atuais do horário selecionado. A marca da aba do navegador é um SVG em `src/app/icon.svg`, reproduzindo a imagem fornecida.
+O Adm pode alterar várias matrículas de uma vez. No computador, edite diretamente o campo **Alunos** e clique em **Salvar**. No celular, abra o atalho verde ou vermelho, escolha **Quantidade total**, selecione a grade/turma e edite **Quantidade de alunos**, que começa com o valor atual. Informe o total final (por exemplo, de 10 para 7 se três alunos saíram) e confirme em **Salvar quantidade**. Esse modo também permite selecionar turmas cheias, vazias ou com contagem pendente. Aceita somente números inteiros entre zero e a capacidade; a atualização usa a mesma transação e proteção de revisão das alterações individuais. Os atalhos de um aluno continuam disponíveis.
+
+O atalho de observações inicia com **Presencial** selecionado. Depois de confirmar a categoria, abre o editor existente com o texto atual. O atalho do Grade abre o formulário existente com os dados atuais do horário selecionado. A marca da aba do navegador é um SVG em `src/app/icon.svg`, reproduzindo a imagem fornecida.
 
 ## Atualização automática e cache
 
@@ -71,12 +77,12 @@ Ao vencer a sessão (10 horas para Adm/Vendedor, 1 hora para Grade), a página r
 | --- | --- |
 | Visitante | Consultar grade, totais e filtros sem login. |
 | Vendedor | Adicionar alunos, um por vez com **+1** ou digitando uma quantidade maior. Cada aluno consome uma vaga livre; não ultrapassa a capacidade nem remove alunos. |
-| Adm | Remover alunos, liberando vagas; preencher turma sem dados e editar observações de ambas as grades. |
+| Adm | Adicionar e remover alunos dentro da capacidade; preencher turma sem dados e editar observações de ambas as grades. |
 | Grade | Criar, editar, desativar e excluir horários de ambas as grades; definir turma, turno, datas, capacidade, vagas e observações. Também ajusta alunos nos dois sentidos. |
 
 Exemplo: capacidade 10, alunos 0, vagas livres 10. Vendedor clica **+1**: alunos 1, vagas livres 9. Adm clica **−1**: alunos 0, vagas livres 10.
 
-Para um horário novo sem contagem confirmada, Grade deixa **Vagas livres** em branco ao cadastrar. A tabela exibe `--` com destaque amarelo e um aviso de preenchimento. O Adm preenche o número atual de alunos; depois disso, passa a poder apenas removê-los. Vendedor aguarda o preenchimento inicial. `0` é uma contagem confirmada, diferente de ausência de dados. Totais de alunos/vagas ficam `--` enquanto houver turma ativa pendente.
+Para um horário novo sem contagem confirmada, Grade deixa **Vagas livres** em branco ao cadastrar. A tabela exibe `--` com destaque amarelo e um aviso de preenchimento. O Adm preenche o número atual de alunos e pode aumentá-lo ou diminuí-lo, respeitando a capacidade. No celular, o preenchimento inicial continua disponível pelo atalho de remoção. Vendedor aguarda o preenchimento inicial. `0` é uma contagem confirmada, diferente de ausência de dados. Totais de alunos/vagas ficam `--` enquanto houver turma ativa pendente.
 
 As regras também são verificadas pela API. A sessão usa cookie HttpOnly, SameSite=Strict e assinatura HMAC. **Adm e Vendedor permanecem conectados por 10 horas**, com múltiplas sessões independentes usando o mesmo login. **Grade permanece conectado por 1 hora e admite somente uma sessão ativa**: outro login é recusado até sair ou expirar. O prazo é fixo a partir do login e não reinicia ao recarregar. A reserva de Grade é persistida no disco, permanece após reiniciar o servidor e é liberada ao sair. Alterar uma senha ou o segredo invalida as sessões correspondentes. Escritas verificam a origem; o login limita tentativas por perfil. Para HTTPS atrás de proxy, configure também `APP_ORIGIN` com a origem pública exata.
 

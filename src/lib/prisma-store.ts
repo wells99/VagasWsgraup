@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { database } from "./prisma";
 import { databaseBoard, scheduleRecord } from "./database-board";
-import { AppError, applyMutation, TRACKS, type Board, type Mutation, type Role } from "./domain";
+import { AppError, applyMutation, BOARD_SCHEMA_VERSION, TRACKS, type Board, type Mutation, type Role } from "./domain";
+import { storedTrackKeys } from "./legacy-track";
 
 type Cache = { board: Board | null; checked: number; pending: Promise<Board> | null };
-const state = globalThis as typeof globalThis & { schoolDatabaseCache?: Cache };
-const cache = state.schoolDatabaseCache ??= { board: null, checked: 0, pending: null };
+const state = globalThis as typeof globalThis & { schoolDatabaseCacheV3?: Cache };
+const cache = state.schoolDatabaseCacheV3 ??= { board: null, checked: 0, pending: null };
 const uninitialized = () => new AppError(503, "Banco ainda não inicializado. Crie as tabelas e importe os dados antes de ativá-lo.");
 
 async function snapshot(tx: Prisma.TransactionClient): Promise<Board> {
@@ -55,7 +56,8 @@ export async function mutateDatabaseBoard(role: Role, mutation: Mutation): Promi
     const board = await snapshot(tx);
     const next = applyMutation(board, role, mutation, randomUUID());
     if (mutation.action === "notes") {
-      await tx.boardNotes.update({ where: { track: mutation.track }, data: { content: next.notes[mutation.track] } });
+      await tx.boardNotes.upsert({ where: { track: mutation.track }, create: { track: mutation.track, content: next.notes[mutation.track] }, update: { content: next.notes[mutation.track] } });
+      await tx.boardNotes.deleteMany({ where: { track: { in: storedTrackKeys(mutation.track).filter((key) => key !== mutation.track) } } });
     } else if (mutation.action === "delete") {
       await tx.schedule.delete({ where: { id: mutation.id } });
     } else {
@@ -65,7 +67,7 @@ export async function mutateDatabaseBoard(role: Role, mutation: Mutation): Promi
       const record = scheduleRecord(slot);
       await tx.schedule.upsert({ where: { id: slot.id }, create: record, update: record });
     }
-    await tx.boardVersion.update({ where: { id: 1 }, data: { revision: next.revision, updatedAt: new Date(next.updatedAt!) } });
+    await tx.boardVersion.update({ where: { id: 1 }, data: { schemaVersion: BOARD_SCHEMA_VERSION, revision: next.revision, updatedAt: new Date(next.updatedAt!) } });
     return next;
   }, { isolationLevel: "ReadCommitted", maxWait: 10000, timeout: 10000 });
   return remember(next); // Só publica/cacheia depois do COMMIT.
@@ -77,7 +79,7 @@ export async function importDatabaseBoard(board: Board) {
     if (await tx.boardVersion.count() || await tx.schedule.count() || await tx.boardNotes.count()) {
       throw new Error("Importação cancelada: as tabelas do painel já contêm dados.");
     }
-    await tx.boardVersion.create({ data: { id: 1, schemaVersion: 2, revision: board.revision, updatedAt: board.updatedAt ? new Date(board.updatedAt) : null } });
+    await tx.boardVersion.create({ data: { id: 1, schemaVersion: BOARD_SCHEMA_VERSION, revision: board.revision, updatedAt: board.updatedAt ? new Date(board.updatedAt) : null } });
     if (board.slots.length) await tx.schedule.createMany({ data: board.slots.map(scheduleRecord) });
     await tx.boardNotes.createMany({ data: TRACKS.map((track) => ({ track, content: board.notes[track] })) });
   }, { isolationLevel: "Serializable", timeout: 20000 });

@@ -5,7 +5,7 @@ import { DAYS, trackOf, type Board, type Slot, type Track } from "@/lib/domain";
 
 export function SlotPicker({ board, track, selectedId, onSelect, onClearSelection, mode, disabled = false }: {
   board: Board; track: Track; selectedId: string | null; onSelect: (slot: Slot) => void; onClearSelection: () => void;
-  mode: "add" | "remove" | "edit"; disabled?: boolean;
+  mode: "add" | "remove" | "count" | "edit"; disabled?: boolean;
 }) {
   const [day, setDay] = useState<number | null>(null);
   const slots = board.slots.filter((slot) => trackOf(slot) === track && (mode === "edit" || slot.active))
@@ -23,7 +23,7 @@ export function SlotPicker({ board, track, selectedId, onSelect, onClearSelectio
         <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">{slots.filter((slot) => slot.day === value).map((slot) => {
           const students = slot.available === null ? null : slot.capacity - slot.available;
           const blocked = mode === "add" ? slot.available === null || slot.available === 0 : mode === "remove" ? students === 0 : false;
-          const description = !slot.active ? "Inativo" : slot.available === null ? "A preencher" : mode === "remove" ? `${students} aluno(s)` : `${slot.available} vaga(s) livre(s)`;
+          const description = !slot.active ? "Inativo" : slot.available === null ? "A preencher" : mode === "count" ? `${students} de ${slot.capacity} aluno(s)` : mode === "remove" ? `${students} aluno(s)` : `${slot.available} vaga(s) livre(s)`;
           return <button key={slot.id} type="button" disabled={disabled || blocked} aria-pressed={selectedId === slot.id} aria-label={`Selecionar ${slot.code ?? DAYS[slot.day]}, ${slot.start} às ${slot.end}`} onClick={() => onSelect(slot)} className={`min-h-20 rounded-lg border p-2.5 text-left text-sm ${selectedId === slot.id ? "border-green bg-[#e0efcf] text-green" : "border-line bg-white text-ink hover:enabled:bg-[#f3f6f2]"}`}>
             {slot.code && <span className="mb-1 block text-xs font-bold">{slot.code} · {slot.shift}</span>}
             <span className="block whitespace-nowrap text-[.8rem] font-medium min-[380px]:text-sm">{slot.start} às {slot.end}</span>
