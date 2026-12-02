@@ -113,6 +113,7 @@ export function BoardPanel() {
               {DAYS.map((name, d) => {
                 const slots = shown.filter((s) => s.day === d);
                 return slots.length > 0 && <tbody key={name}>
+                  {track === "presencial" && shown.some((slot) => slot.day < d) && <tr aria-hidden="true"><td colSpan={columnCount} className="h-2 border-y border-line bg-[#edf3ec] p-0" /></tr>}
                   <tr><th colSpan={columnCount} scope="rowgroup" className="border-b border-[#e7ede6] bg-[#f8faf7] px-4 py-3 pl-[22px] text-left text-[.81rem] font-semibold text-green max-[620px]:py-[9px] max-[620px]:pl-2">{name}</th></tr>
                   {slots.map((slot, index) => <Fragment key={slot.id}>
                     {track === "presencial" && index > 0 && <tr aria-hidden="true"><td colSpan={columnCount} className="h-2 border-y border-line bg-[#edf3ec] p-0" /></tr>}
